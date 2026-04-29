@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>生活账单与消费分析助手</title>
+  <style>
+    :root {
+      --bg: #f7f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --primary: #2563eb;
+      --primary-soft: #dbeafe;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --warn: #d97706;
+      --shadow: 0 10px 25px rgba(15, 23, 42, 0.07);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(180deg, #eef4ff 0%, var(--bg) 30%, var(--bg) 100%);
+      color: var(--text);
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 24px; }
+    .header {
+      display: flex; gap: 16px; justify-content: space-between; align-items: end; flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .title h1 { margin: 0; font-size: 28px; }
+    .title p { margin: 8px 0 0; color: var(--muted); }
+    .toolbar {
+      display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    }
+    button, input, select, textarea {
+      font: inherit;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 10px 12px;
+      outline: none;
+    }
+    button { cursor: pointer; transition: .15s ease; }
+    button:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--primary); color: white; border-color: var(--primary); }
+    .btn-soft { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+    .btn-danger { background: #fee2e2; color: var(--danger); border-color: transparent; }
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 1100px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(229,231,235,.9);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 18px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .form-grid .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input[type="date"], input[type="number"], select, textarea, input[type="text"] { width: 100%; }
+    textarea { min-height: 84px; resize: vertical; }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1100px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .stats { grid-template-columns: 1fr; } }
+    .stat {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: linear-gradient(180deg, #fff 0%, #fbfdff 100%);
+    }
+    .stat .k { color: var(--muted); font-size: 13px; }
+    .stat .v { font-size: 26px; font-weight: 700; margin-top: 8px; }
+    .stat .s { color: var(--muted); font-size: 12px; margin-top: 6px; }
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap: 18px;
+    }
+    @media (max-width: 1100px) { .main-grid { grid-template-columns: 1fr; } }
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 900px) { .filters { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .filters { grid-template-columns: 1fr; } }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: 999px; font-size: 12px; background: #f3f4f6;
+    }
+    .tag.income { background: #dcfce7; color: #166534; }
+    .tag.expense { background: #fee2e2; color: #991b1b; }
+    .tag.transfer { background: #e0e7ff; color: #3730a3; }
+    .row-actions button { padding: 7px 10px; font-size: 12px; }
+    .bar-wrap { margin-top: 12px; display: grid; gap: 10px; }
+    .bar-item { display: grid; grid-template-columns: 120px 1fr 64px; gap: 12px; align-items: center; }
+    .bar-track {
+      height: 12px; background: #eef2ff; border-radius: 999px; overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #60a5fa, #2563eb); }
+    .bar-item small { color: var(--muted); text-align: right; }
+    .footer-note { color: var(--muted); font-size: 12px; margin-top: 10px; }
+    .split { display: flex; gap: 10px; flex-wrap: wrap; }
+    .split > * { flex: 1; min-width: 150px; }
+    .empty {
+      padding: 30px; text-align: center; color: var(--muted);
+      border: 1px dashed var(--line); border-radius: 16px; background: #fafafa;
+    }
+    .toast {
+      position: fixed; right: 18px; bottom: 18px; background: #111827; color: #fff;
+      padding: 12px 14px; border-radius: 12px; box-shadow: var(--shadow); opacity: 0;
+      transform: translateY(10px); transition: .25s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .mini { font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="title">
+        <h1>生活账单与消费分析助手</h1>
+        <p>记录收入、支出、转账，自动统计月度消费、分类占比和预算完成情况。</p>
+      </div>
+      <div class="toolbar">
+        <button class="btn-soft" id="btnDemo">加载示例数据</button>
+        <button class="btn-soft" id="btnExportJSON">导出 JSON</button>
+        <button class="btn-soft" id="btnExportCSV">导出 CSV</button>
+        <label for="importFile" class="btn-soft" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">导入 JSON<input id="importFile" type="file" accept="application/json" style="display:none"></label>
+        <button class="btn-danger" id="btnClearAll">清空全部</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="k">本月支出</div><div class="v" id="statMonthExpense">¥0</div><div class="s" id="statMonthExpenseSub">较上月 —</div></div>
+      <div class="stat"><div class="k">本月收入</div><div class="v" id="statMonthIncome">¥0</div><div class="s">当前筛选周期内</div></div>
+      <div class="stat"><div class="k">结余</div><div class="v" id="statBalance">¥0</div><div class="s">收入 - 支出</div></div>
+      <div class="stat"><div class="k">预算使用率</div><div class="v" id="statBudgetRate">0%</div><div class="s" id="statBudgetHint">未设置预算</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>新增账单</h2>
+        <form id="txForm">
+          <div class="form-grid">
+            <div>
+              <label>日期</label>
+              <input type="date" id="date" required />
+            </div>
+            <div>
+              <label>类型</label>
+              <select id="type" required>
+                <option value="expense">支出</option>
+                <option value="income">收入</option>
+                <option value="transfer">转账</option>
+              </select>
+            </div>
+            <div>
+              <label>金额</label>
+              <input type="number" id="amount" min="0.01" step="0.01" placeholder="例如 28.50" required />
+            </div>
+            <div>
+              <label>分类</label>
+              <select id="category" required></select>
+            </div>
+            <div>
+              <label>支付方式</label>
+              <select id="method">
+                <option>微信</option>
+                <option>支付宝</option>
+                <option>银行卡</option>
+                <option>现金</option>
+                <option>信用卡</option>
+                <option>其他</option>
+              </select>
+            </div>
+            <div>
+              <label>标签</label>
+              <input type="text" id="tag" placeholder="如：午餐、交通、工资" />
+            </div>
+            <div class="full">
+              <label>备注</label>
+              <textarea id="note" placeholder="记录具体消费原因或补充信息"></textarea>
+            </div>
+            <div>
+              <label>预算（可选）</label>
+              <input type="number" id="budget" min="0" step="1" placeholder="例如 3000" />
+            </div>
+            <div style="display:flex; align-items:end; gap:10px;">
+              <button type="submit" class="btn-primary" style="width:100%;">保存账单</button>
+            </div>
+          </div>
+        </form>
+        <div class="hint">建议按“真实生活场景”记录：餐饮、交通、购物、学习、娱乐、房租等，后面分析才更准确。</div>
+      </div>
+
+      <div class="card">
+        <h2>消费趋势与分类分析</h2>
+        <div class="split">
+          <div>
+            <label>月份筛选</label>
+            <input type="month" id="monthFilter" />
+          </div>
+          <div>
+            <label>分类筛选</label>
+            <select id="categoryFilter"></select>
+          </div>
+        </div>
+        <div class="bar-wrap" id="bars"></div>
+        <div class="footer-note">图表显示当前筛选条件下的支出分类占比。</div>
+      </div>
+    </div>
+
+    <div class="main-grid" style="margin-top:18px;">
+      <div class="card">
+        <h2>账单明细</h2>
+        <div class="filters">
+          <div>
+            <label>搜索备注/标签</label>
+            <input id="searchText" type="text" placeholder="输入关键词" />
+          </div>
+          <div>
+            <label>最小金额</label>
+            <input id="minAmount" type="number" min="0" step="0.01" placeholder="0" />
+          </div>
+          <div>
+            <label>最大金额</label>
+            <input id="maxAmount" type="number" min="0" step="0.01" placeholder="不限" />
+          </div>
+          <div>
+            <label>排序</label>
+            <select id="sortBy">
+              <option value="date_desc">日期倒序</option>
+              <option value="date_asc">日期正序</option>
+              <option value="amount_desc">金额倒序</option>
+              <option value="amount_asc">金额正序</option>
+            </select>
+          </div>
+        </div>
+        <div id="tableWrap"></div>
+      </div>
+
+      <div class="card">
+        <h2>消费建议</h2>
+        <div id="tips" class="empty">还没有足够数据，先添加几条账单吧。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'life_expense_analyst_v1';
+    const categories = ['餐饮', '交通', '购物', '学习', '娱乐', '房租', '医疗', '人情', '工资', '兼职', '奖金', '转账', '其他'];
+    const expenseCategories = ['餐饮', '交通', '购物', '学习', '娱乐', '房租', '医疗', '人情', '其他'];
+    const incomeCategories = ['工资', '兼职', '奖金', '其他'];
+
+    const els = {
+      form: document.getElementById('txForm'),
+      date: document.getElementById('date'),
+      type: document.getElementById('type'),
+      amount: document.getElementById('amount'),
+      category: document.getElementById('category'),
+      method: document.getElementById('method'),
+      tag: document.getElementById('tag'),
+      note: document.getElementById('note'),
+      budget: document.getElementById('budget'),
+      monthFilter: document.getElementById('monthFilter'),
+      categoryFilter: document.getElementById('categoryFilter'),
+      searchText: document.getElementById('searchText'),
+      minAmount: document.getElementById('minAmount'),
+      maxAmount: document.getElementById('maxAmount'),
+      sortBy: document.getElementById('sortBy'),
+      bars: document.getElementById('bars'),
+      tableWrap: document.getElementById('tableWrap'),
+      tips: document.getElementById('tips'),
+      toast: document.getElementById('toast'),
+      statMonthExpense: document.getElementById('statMonthExpense'),
+      statMonthIncome: document.getElementById('statMonthIncome'),
+      statBalance: document.getElementById('statBalance'),
+      statBudgetRate: document.getElementById('statBudgetRate'),
+      statBudgetHint: document.getElementById('statBudgetHint'),
+      statMonthExpenseSub: document.getElementById('statMonthExpenseSub'),
+      btnDemo: document.getElementById('btnDemo'),
+      btnExportJSON: document.getElementById('btnExportJSON'),
+      btnExportCSV: document.getElementById('btnExportCSV'),
+      btnClearAll: document.getElementById('btnClearAll'),
+      importFile: document.getElementById('importFile')
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { budget: 0, transactions: [] };
+        const parsed = JSON.parse(raw);
+        return {
+          budget: Number(parsed.budget || 0),
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+        };
+      } catch (e) {
+        return { budget: 0, transactions: [] };
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function money(n) {
+      const v = Number(n || 0);
+      return '¥' + v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => els.toast.classList.remove('show'), 1800);
+    }
+
+    function uid() {
+      return 'tx_' + Date.now() + '_' + Math.random().toString(16).slice(2);
+    }
+
+    function currentMonth() {
+      const d = new Date();
+      return d.toISOString().slice(0, 7);
+    }
+
+    function setDefaults() {
+      const today = new Date().toISOString().slice(0, 10);
+      els.date.value = today;
+      els.monthFilter.value = currentMonth();
+      if (!state.budget && els.budget.value === '') els.budget.value = '';
+      if (state.budget) els.budget.value = state.budget;
+    }
+
+    function fillCategories() {
+      const type = els.type.value;
+      const list = type === 'income' ? incomeCategories : type === 'transfer' ? ['转账'] : expenseCategories;
+      els.category.innerHTML = list.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      els.categoryFilter.innerHTML = ['全部分类', ...categories].map(c => `<option value="${c}">${c}</option>`).join('');
+      els.categoryFilter.value = '全部分类';
+    }
+
+    function normalizeTransaction(tx) {
+      return {
+        id: tx.id || uid(),
+        date: tx.date,
+        type: tx.type || 'expense',
+        amount: Number(tx.amount || 0),
+        category: tx.category || '其他',
+        method: tx.method || '微信',
+        tag: tx.tag || '',
+        note: tx.note || ''
+      };
+    }
+
+    function getFilteredTransactions() {
+      const month = els.monthFilter.value;
+      const category = els.categoryFilter.value;
+      const search = els.searchText.value.trim().toLowerCase();
+      const min = els.minAmount.value ? Number(els.minAmount.value) : null;
+      const max = els.maxAmount.value ? Number(els.maxAmount.value) : null;
+      const sort = els.sortBy.value;
+
+      let list = state.transactions.map(normalizeTransaction);
+      if (month) list = list.filter(tx => tx.date.startsWith(month));
+      if (category && category !== '全部分类') list = list.filter(tx => tx.category === category);
+      if (search) {
+        list = list.filter(tx => `${tx.note} ${tx.tag} ${tx.category} ${tx.method}`.toLowerCase().includes(search));
+      }
+      if (min !== null) list = list.filter(tx => tx.amount >= min);
+      if (max !== null) list = list.filter(tx => tx.amount <= max);
+
+      list.sort((a, b) => {
+        if (sort === 'date_asc') return a.date.localeCompare(b.date);
+        if (sort === 'date_desc') return b.date.localeCompare(a.date);
+        if (sort === 'amount_asc') return a.amount - b.amount;
+        return b.amount - a.amount;
+      });
+      return list;
+    }
+
+    function calcStats(list) {
+      const expenses = list.filter(t => t.type === 'expense');
+      const income = list.filter(t => t.type === 'income');
+      const expTotal = expenses.reduce((s, t) => s + t.amount, 0);
+      const incTotal = income.reduce((s, t) => s + t.amount, 0);
+      const balance = incTotal - expTotal;
+      return { expTotal, incTotal, balance };
+    }
+
+    function calcCurrentMonthComparison() {
+      const month = els.monthFilter.value || currentMonth();
+      const [y, m] = month.split('-').map(Number);
+      const prev = new Date(y, m - 2, 1);
+      const prevMonth = prev.toISOString().slice(0, 7);
+      const currentExpense = state.transactions.filter(tx => tx.type === 'expense' && tx.date.startsWith(month)).reduce((s, t) => s + t.amount, 0);
+      const prevExpense = state.transactions.filter(tx => tx.type === 'expense' && tx.date.startsWith(prevMonth)).reduce((s, t) => s + t.amount, 0);
+      return { month, currentExpense, prevExpense };
+    }
+
+    function renderStats() {
+      const list = getFilteredTransactions();
+      const { expTotal, incTotal, balance } = calcStats(list);
+      els.statMonthExpense.textContent = money(expTotal);
+      els.statMonthIncome.textContent = money(incTotal);
+      els.statBalance.textContent = money(balance);
+
+      const budget = Number(state.budget || 0);
+      if (budget > 0) {
+        const rate = Math.min(999, (expTotal / budget) * 100);
+        els.statBudgetRate.textContent = rate.toFixed(0) + '%';
+        els.statBudgetHint.textContent = expTotal > budget ? '已超预算' : '预算内运行';
+      } else {
+        els.statBudgetRate.textContent = '0%';
+        els.statBudgetHint.textContent = '未设置预算';
+      }
+
+      const { currentExpense, prevExpense } = calcCurrentMonthComparison();
+      const diff = currentExpense - prevExpense;
+      if (prevExpense === 0 && currentExpense === 0) {
+        els.statMonthExpenseSub.textContent = '较上月 —';
+      } else if (prevExpense === 0) {
+        els.statMonthExpenseSub.textContent = '较上月新增消费 ' + money(currentExpense);
+      } else {
+        const rate = ((diff / prevExpense) * 100).toFixed(1);
+        els.statMonthExpenseSub.textContent = `较上月 ${diff >= 0 ? '增加' : '减少'} ${money(Math.abs(diff))}（${rate}%）`;
+      }
+    }
+
+    function renderBars() {
+      const list = getFilteredTransactions().filter(t => t.type === 'expense');
+      const total = list.reduce((s, t) => s + t.amount, 0);
+      const byCat = {};
+      list.forEach(tx => byCat[tx.category] = (byCat[tx.category] || 0) + tx.amount);
+      const rows = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+
+      if (!rows.length) {
+        els.bars.innerHTML = '<div class="empty">当前筛选条件下没有支出记录。</div>';
+        return;
+      }
+      els.bars.innerHTML = rows.map(([cat, val]) => {
+        const pct = total ? (val / total) * 100 : 0;
+        return `
+          <div class="bar-item">
+            <strong>${cat}</strong>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <small>${pct.toFixed(1)}%</small>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderTable() {
+      const list = getFilteredTransactions();
+      if (!list.length) {
+        els.tableWrap.innerHTML = '<div class="empty">没有找到记录。试试调整筛选条件，或先添加一条账单。</div>';
+        return;
+      }
+      const rows = list.map(tx => `
+        <tr>
+          <td>${tx.date}</td>
+          <td><span class="tag ${tx.type}">${tx.type === 'expense' ? '支出' : tx.type === 'income' ? '收入' : '转账'}</span></td>
+          <td>${tx.category}</td>
+          <td>${money(tx.amount)}</td>
+          <td>${tx.method}</td>
+          <td>${escapeHtml(tx.tag || '')}</td>
+          <td>${escapeHtml(tx.note || '')}</td>
+          <td class="row-actions"><button class="btn-danger" data-del="${tx.id}">删除</button></td>
+        </tr>
+      `).join('');
+      els.tableWrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>日期</th><th>类型</th><th>分类</th><th>金额</th><th>方式</th><th>标签</th><th>备注</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+      els.tableWrap.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', () => deleteTx(btn.getAttribute('data-del')));
+      });
+    }
+
+    function renderTips() {
+      const list = getFilteredTransactions();
+      const expenses = list.filter(t => t.type === 'expense');
+      const income = list.filter(t => t.type === 'income');
+      const expTotal = expenses.reduce((s, t) => s + t.amount, 0);
+      const incTotal = income.reduce((s, t) => s + t.amount, 0);
+      const monthIncomeCount = income.length;
+      const monthExpenseCount = expenses.length;
+      const byCat = {};
+      expenses.forEach(tx => byCat[tx.category] = (byCat[tx.category] || 0) + tx.amount);
+      const topCat = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0];
+      const budget = Number(state.budget || 0);
+
+      if (!list.length) {
+        els.tips.className = 'empty';
+        els.tips.textContent = '还没有足够数据，先添加几条账单吧。';
+        return;
+      }
+
+      const insights = [];
+      if (budget > 0) {
+        const rate = expTotal / budget;
+        if (rate >= 1) insights.push(`本月支出已超过预算，建议优先控制 ${topCat ? topCat[0] : '餐饮'} 相关开销。`);
+        else if (rate >= 0.8) insights.push(`本月预算使用率较高，已经接近上限，后续消费要更谨慎。`);
+        else insights.push(`本月预算还比较充足，当前花费节奏正常。`);
+      }
+
+      if (topCat) insights.push(`当前支出最高的分类是「${topCat[0]}」，累计约 ${money(topCat[1])}。`);
+      if (monthExpenseCount > monthIncomeCount && expTotal > incTotal) insights.push('本周期支出大于收入，建议记录更多收入来源或压缩非必要消费。');
+      if (expenses.length >= 5) insights.push('可以尝试把外卖、咖啡、零食这类小额高频支出单独打标签，便于后续复盘。');
+      if (income.length >= 1 && expenses.length >= 1) insights.push(`本周期收入 ${money(incTotal)}，支出 ${money(expTotal)}，结余 ${money(incTotal - expTotal)}。`);
+      if (insights.length === 0) insights.push('继续记录更多账单，系统会给出更准确的消费建议。');
+
+      els.tips.className = '';
+      els.tips.innerHTML = `
+        <div style="display:grid; gap:12px;">
+          ${insights.map((t, i) => `<div class="card" style="box-shadow:none; border-color:var(--line); padding:14px;"><strong>建议 ${i + 1}</strong><div style="margin-top:6px; color:var(--text); line-height:1.7;">${escapeHtml(t)}</div></div>`).join('')}
+        </div>
+      `;
+    }
+
+    function deleteTx(id) {
+      if (!confirm('确定删除这条记录吗？')) return;
+      state.transactions = state.transactions.filter(tx => tx.id !== id);
+      saveState();
+      renderAll();
+      showToast('已删除记录');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function renderAll() {
+      saveState();
+      renderStats();
+      renderBars();
+      renderTable();
+      renderTips();
+    }
+
+    els.type.addEventListener('change', () => fillCategories());
+    els.form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const tx = normalizeTransaction({
+        date: els.date.value,
+        type: els.type.value,
+        amount: Number(els.amount.value),
+        category: els.category.value,
+        method: els.method.value,
+        tag: els.tag.value.trim(),
+        note: els.note.value.trim()
+      });
+      if (!tx.date || !tx.amount || tx.amount <= 0) {
+        showToast('请填写完整且正确的账单信息');
+        return;
+      }
+      if (tx.type === 'transfer' && tx.category !== '转账') tx.category = '转账';
+      state.transactions.unshift(tx);
+      const budgetValue = Number(els.budget.value || 0);
+      if (budgetValue >= 0) state.budget = budgetValue;
+      saveState();
+      els.amount.value = '';
+      els.tag.value = '';
+      els.note.value = '';
+      fillCategories();
+      renderAll();
+      showToast('账单已保存');
+    });
+
+    ['monthFilter', 'categoryFilter', 'searchText', 'minAmount', 'maxAmount', 'sortBy'].forEach(id => {
+      els[id].addEventListener('input', renderAll);
+      els[id].addEventListener('change', renderAll);
+    });
+
+    els.budget.addEventListener('change', () => {
+      state.budget = Number(els.budget.value || 0);
+      saveState();
+      renderStats();
+      showToast('预算已更新');
+    });
+
+    els.btnDemo.addEventListener('click', () => {
+      const demo = [
+        { date: '2026-04-01', type: 'income', amount: 5200, category: '工资', method: '银行卡', tag: '月薪', note: '4月工资' },
+        { date: '2026-04-02', type: 'expense', amount: 32.5, category: '餐饮', method: '支付宝', tag: '早餐', note: '食堂早餐+咖啡' },
+        { date: '2026-04-02', type: 'expense', amount: 18, category: '交通', method: '微信', tag: '地铁', note: '通勤' },
+        { date: '2026-04-03', type: 'expense', amount: 69, category: '购物', method: '微信', tag: '日用品', note: '洗发水、纸巾' },
+        { date: '2026-04-05', type: 'expense', amount: 128, category: '娱乐', method: '支付宝', tag: '电影', note: '周末看电影' },
+        { date: '2026-04-06', type: 'expense', amount: 45, category: '学习', method: '银行卡', tag: '资料', note: '打印材料' },
+        { date: '2026-04-08', type: 'expense', amount: 1800, category: '房租', method: '银行卡', tag: '宿舍', note: '4月房租' },
+        { date: '2026-04-12', type: 'income', amount: 800, category: '兼职', method: '微信', tag: '家教', note: '周末兼职' }
+      ].map(normalizeTransaction);
+      state.transactions = demo.concat(state.transactions.filter(tx => !tx.demo));
+      if (!state.budget) state.budget = 3500;
+      els.budget.value = state.budget;
+      saveState();
+      renderAll();
+      showToast('示例数据已加载');
+    });
+
+    els.btnExportJSON.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, '账单数据.json');
+    });
+
+    els.btnExportCSV.addEventListener('click', () => {
+      const header = ['date','type','amount','category','method','tag','note'];
+      const rows = [header.join(',')].concat(state.transactions.map(tx => {
+        return [tx.date, tx.type, tx.amount, tx.category, tx.method, tx.tag, tx.note].map(v => csv(v)).join(',');
+      }));
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8' });
+      downloadBlob(blob, '账单数据.csv');
+    });
+
+    els.btnClearAll.addEventListener('click', () => {
+      if (!confirm('这会删除本地全部账单数据，确定继续吗？')) return;
+      state = { budget: 0, transactions: [] };
+      saveState();
+      els.budget.value = '';
+      renderAll();
+      showToast('已清空全部数据');
+    });
+
+    els.importFile.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) {
+          state.transactions = parsed.map(normalizeTransaction).concat(state.transactions);
+        } else {
+          if (typeof parsed.budget !== 'undefined') state.budget = Number(parsed.budget || 0);
+          if (Array.isArray(parsed.transactions)) state.transactions = parsed.transactions.map(normalizeTransaction).concat(state.transactions);
+        }
+        els.budget.value = state.budget || '';
+        saveState();
+        renderAll();
+        showToast('导入成功');
+      } catch (err) {
+        alert('导入失败：请确认是正确的 JSON 文件');
+      } finally {
+        e.target.value = '';
+      }
+    });
+
+    function csv(v) {
+      const s = String(v ?? '');
+      return '"' + s.replaceAll('"', '""') + '"';
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('文件已导出');
+    }
+
+    // init
+    setDefaults();
+    fillCategories();
+    if (state.budget) els.budget.value = state.budget;
+    renderAll();
+  </script>
+</body>
+</html>
